@@ -1,0 +1,12 @@
+# Render Blueprint: New > Blueprint > pick this repo. Free plan works (it sleeps when idle).
+services:
+  - type: web
+    name: neon-bay-city
+    runtime: docker
+    rootDir: server
+    dockerfilePath: ./Dockerfile
+    plan: free
+    healthCheckPath: /healthz
+    envVars:
+      - key: MAX_PER_ROOM
+        value: "8"

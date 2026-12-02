@@ -1,0 +1,5 @@
+game/.godot/
+server/node_modules/
+server/public/*.br
+server/public/*.gz
+.DS_Store

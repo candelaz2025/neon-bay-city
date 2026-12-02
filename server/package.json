@@ -1,0 +1,18 @@
+{
+  "name": "neon-bay-city-server",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Neon Bay City online: static web build + WebSocket rooms",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "build": "node server.js --precompress-only",
+    "bot": "node tools/bot.js"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "dependencies": {
+    "ws": "^8.18.0"
+  }
+}

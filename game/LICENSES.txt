@@ -1,0 +1,16 @@
+Neon Bay City — credits and licences
+====================================
+
+Game code, 3D models (made with Blender Python scripts), textures, icon, music and sound effects:
+original work made for this project. All audio is synthesized by blender/make_audio.py (no samples).
+
+Third-party components
+----------------------
+* Godot Engine 4.4 — MIT License. Copyright (c) 2014-present Godot Engine contributors,
+  (c) 2007-2014 Juan Linietsky, Ariel Manzur. https://godotengine.org/license
+  Godot also bundles third-party libraries under their own licences (see Engine.get_copyright_info()).
+* Bebas Neue — SIL Open Font License 1.1 (assets/fonts/OFL-BebasNeue.txt)
+* Kanit — SIL Open Font License 1.1 (assets/fonts/OFL-Kanit.txt)
+* Noto Sans Thai — SIL Open Font License 1.1 (assets/fonts/OFL.txt)
+* MakeHuman system assets (skins, hair, eyes, clothes, proxies used for Marco and Nia) — CC0 1.0,
+  created with MPFB2 (https://github.com/makehumancommunity/mpfb2).
