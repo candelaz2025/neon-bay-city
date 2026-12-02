@@ -385,7 +385,7 @@ func _on_chat(id: int, who: String, text: String) -> void:
 
 
 func _on_kill(killer: int, victim: int, weapon: String) -> void:
-	var wname:= "ชน" if weapon == "car" else str(Weapons.DATA.get(weapon, {}).get("name", "")) if weapon != "" else ""
+	var wname:= "ชน" if weapon == "car" else "หมัด" if weapon == "fist" else "เตะ" if weapon == "kick" else str(Weapons.DATA.get(weapon, {}).get("name", "")) if weapon != "" else ""
 	if killer == 0:
 		_log("%s ถูกกำจัด" % Net.player_name(victim), Color(1, 0.6, 0.6))
 	else:

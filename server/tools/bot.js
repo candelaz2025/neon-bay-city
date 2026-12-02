@@ -59,7 +59,8 @@ setInterval(() => {
     target.o = [ox, oz];
   }
   const ox = target.o ? target.o[0] : target.p[0], oz = target.o ? target.o[1] : target.p[2];
-  const cx = ox + fx * 7, cz = oz + fz * 7;
+  const D = Number(process.env.DIST || 7);
+  const cx = ox + fx * D, cz = oz + fz * D;
   const a = (Date.now() - t0) / 1000 * 0.9; // slow circle around a point 7 m in front
   const R = Number(process.env.RADIUS || 2);
   const x = cx + Math.cos(a) * R, z = cz + Math.sin(a) * R;

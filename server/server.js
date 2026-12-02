@@ -123,6 +123,8 @@ const WEAPON_PVP = {
   smg: { dmg: 10, range: 75, pellets: 1 },
   shotgun: { dmg: 12, range: 36, pellets: 8 },
   rifle: { dmg: 18, range: 145, pellets: 1 },
+  fist: { dmg: 12, range: 3, pellets: 1 },
+  kick: { dmg: 20, range: 3, pellets: 1 },
   car: { dmg: 70, range: 12, pellets: 1 },
 };
 

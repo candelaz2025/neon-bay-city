@@ -13,6 +13,21 @@ extends RefCounted
 
 
 const ORDER:= ["pistol", "smg", "shotgun", "rifle"]
+# Selectable slots (keys 1-5). "fists" = unarmed: left click punch, right click kick.
+const FISTS:= "fists"
+const SLOTS:= ["fists", "pistol", "smg", "shotgun", "rifle"]
+const MELEE:= {
+	"punch": {"reach": 1.25, "radius": 0.55, "height": 1.35, "push": 5.0, "pvp": 12.0},
+	"kick": {"reach": 1.45, "radius": 0.6, "height": 0.95, "push": 9.0, "pvp": 20.0},
+}
+
+
+static func display_name(w: String) -> String:
+	return "หมัด / เท้า" if w == FISTS else str(DATA.get(w, {}).get("name", w))
+
+
+static func short_name(w: String) -> String:
+	return {"fists": "FISTS", "pistol": "P-9", "smg": "VIPER", "shotgun": "BREAKER", "rifle": "HALCYON"}.get(w, w.to_upper())
 const DATA:= {
 	"pistol": {"name": "P-9 PISTOL", "model": "pistol", "auto": false, "rate": 4.0, "pellets": 1,
 		"spread": 0.004, "range": 90.0, "dmg": 1, "price": 0, "ammo": 60, "pack_price": 100,

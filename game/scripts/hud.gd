@@ -197,6 +197,7 @@ func _ready() -> void:
 
 	_build_money()
 	_build_weapon()
+	_build_weapon_bar()
 	_build_minimap()
 	_build_help()
 	_build_center()
@@ -331,10 +332,11 @@ func _build_help() -> void:
 	keys_txt.add_theme_font_size_override("bold_font_size", 30)
 	keys_txt.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var rows:= [["W A S D", "เดิน / ขับรถ"], ["SHIFT", "วิ่ง"], ["SPACE", "กระโดด / เบรกมือ"], ["E", "ขึ้น-ลงรถ · ภารกิจ · ร้านค้า"],
-		["คลิกขวา / Q", "เล็งปืน"], ["คลิกซ้าย / X", "ยิง (ขณะเล็ง)"], ["TAB", "สลับ Marco / Nia"], ["T", "เร่งเวลา"],
+		["คลิกขวา / Q", "เล็งปืน · เตะ (มือเปล่า)"], ["คลิกซ้าย / X", "ยิง (ขณะเล็ง) · ต่อย (มือเปล่า)"], ["TAB", "สลับ Marco / Nia"], ["T", "เร่งเวลา"],
 		["G", "คุณภาพกราฟิก"], ["R", "ล็อก 30 FPS อัตโนมัติ"], ["H", "ซ่อนเมนูนี้"], ["ESC", "ปล่อยเมาส์"]]
 	rows.append_array([["N", "เปลี่ยนสถานีวิทยุ (ในรถ)"], ["M", "ปิด / เปิดเสียง"]])
-	rows.append(["1 2 3 4", "เลือกอาวุธ (ซื้อที่ NEON ARMS)"])
+	rows.append(["1 - 5", "เลือกอาวุธ: 1 มือเปล่า · 2-5 ปืน (ซื้อที่ NEON ARMS)"])
+	rows.append(["C", "สลับอาวุธถัดไป"])
 	if OS.has_feature("macos"):
 		rows.append(["OPTION + ENTER", "เต็มจอ / หน้าต่าง"])
 	elif not OS.has_feature("web"):
@@ -745,7 +747,11 @@ func _update_gameplay(p: Player, dt: float) -> void:
 	ar_bar.value = gp.armor
 
 	weapon_l.visible = p.vehicle == null
-	weapon_l.text = "[right]%s   [color=#ffd23f]%s[/color][/right]" % [Weapons.DATA[p.weapon].name, _commas(int(p.ammo.get(p.weapon, 0)))]
+	if p.weapon == Weapons.FISTS:
+		weapon_l.text = "[right]%s[/right]" % Weapons.display_name(p.weapon)
+	else:
+		weapon_l.text = "[right]%s   [color=#ffd23f]%s[/color][/right]" % [Weapons.DATA[p.weapon].name, _commas(int(p.ammo.get(p.weapon, 0)))]
+	_update_weapon_bar(p)
 	cross.visible = p.aiming
 	rob_box.visible = gp.rob_target >= 0 and p.vehicle == null
 	rob_bar.value = gp.rob_progress
@@ -770,3 +776,67 @@ func _update_map(p: Player) -> void:
 		map_cam.global_position = p.global_position + Vector3(0, 300, 0)
 		map_cam.global_rotation = Vector3(-PI * 0.5, Game.cam.yaw, 0)
 		map_vp.render_target_update_mode = SubViewport.UPDATE_ONCE
+
+
+# ------------------------------------------------------------------ weapon selector bar (keys 1-5, C)
+var _wbar: HBoxContainer
+var _wslots:= {}
+
+
+func _build_weapon_bar() -> void:
+	_wbar = HBoxContainer.new()
+	_wbar.add_theme_constant_override("separation", 8)
+	_wbar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_wbar.anchor_left = 0.5
+	_wbar.anchor_right = 0.5
+	_wbar.anchor_top = 1.0
+	_wbar.anchor_bottom = 1.0
+	_wbar.offset_left = -330
+	_wbar.offset_right = 330
+	_wbar.offset_top = -86
+	_wbar.offset_bottom = -22
+	_wbar.alignment = BoxContainer.ALIGNMENT_CENTER
+	root.add_child(_wbar)
+	for i in Weapons.SLOTS.size():
+		var w: String = Weapons.SLOTS[i]
+		var panel:= PanelContainer.new()
+		panel.custom_minimum_size = Vector2(118, 60)
+		panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_wbar.add_child(panel)
+		var v:= VBoxContainer.new()
+		v.add_theme_constant_override("separation", -4)
+		v.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		panel.add_child(v)
+		var top:= _label(v, "%d  %s" % [i + 1, Weapons.short_name(w)], f_display, 24, INK, false)
+		var sub:= _label(v, "", f_body, 14, Color(1, 1, 1, 0.75), false)
+		_wslots[w] = {"panel": panel, "top": top, "sub": sub, "state": ""}
+
+
+func _update_weapon_bar(p: Player) -> void:
+	_wbar.visible = p.vehicle == null
+	if not _wbar.visible:
+		return
+	for w in _wslots:
+		var s: Dictionary = _wslots[w]
+		var owned: bool = w == Weapons.FISTS or w in p.owned
+		var sel: bool = w == p.weapon
+		var sub:= ""
+		if w == Weapons.FISTS:
+			sub = "ต่อย · เตะ"
+		elif owned:
+			sub = "%s นัด" % _commas(int(p.ammo.get(w, 0)))
+		else:
+			sub = "$%s" % _commas(int(Weapons.DATA[w].price))
+		var state:= "%s|%s|%s" % [owned, sel, sub]
+		if state == s.state:
+			continue
+		s.state = state
+		s.sub.text = sub
+		var sb:= _box(8, Color(0, 0, 0, 0.62 if owned else 0.38), 8)
+		if sel:
+			sb.border_color = PINK
+			sb.set_border_width_all(3)
+			sb.bg_color = Color(0.18, 0.05, 0.14, 0.8)
+		s.panel.add_theme_stylebox_override("panel", sb)
+		s.panel.modulate.a = 1.0 if owned else 0.5
+		s.top.add_theme_color_override("font_color", PINK if sel else INK)

@@ -23,6 +23,7 @@ var _car_wheels:= {}
 var _car_wheel_r:= 0.36
 var _guns:= {}
 var _hold: GunHold
+var _melee: MeleePose
 var _weapon:= "pistol"
 var _flash: OmniLight3D
 var _flash_t:= 0.0
@@ -94,6 +95,7 @@ func set_look(h: int, o: int) -> void:
 func _attach_guns() -> void:
 	_guns.clear()
 	_hold = null
+	_melee = null
 	var skel:= model.find_child("Skeleton3D", true, false) as Skeleton3D
 	if skel == null:
 		return
@@ -107,6 +109,11 @@ func _attach_guns() -> void:
 		g.rotation = Vector3(PI * 0.5, 0, 0)
 		g.visible = false
 		_guns[w] = g
+	_melee = MeleePose.new()
+	skel.add_child(_melee)
+	if not _melee.setup():
+		_melee.queue_free()
+		_melee = null
 	_hold = GunHold.new()
 	skel.add_child(_hold)
 	if _hold.setup():
@@ -218,8 +225,11 @@ func _process(dt: float) -> void:
 
 	# weapon pose
 	var w_i:= int(s.get("w", 0))
+	var unarmed:= w_i < 0
 	_weapon = Weapons.ORDER[clampi(w_i, 0, Weapons.ORDER.size() - 1)]
-	var out:= int(s.get("o", 0)) == 1 and not in_car
+	var out:= int(s.get("o", 0)) == 1 and not in_car and not unarmed
+	if _melee and _melee.playing():
+		_melee.facing = -model.global_basis.z
 	var aiming:= int(s.get("aim", 0)) == 1
 	if _hold:
 		_hold.weapon = _weapon
@@ -230,7 +240,7 @@ func _process(dt: float) -> void:
 		if _hold.active:
 			_hold.aim_point = Net.a3v(s.get("ap", Net.v3a(global_position + Vector3.UP * 1.4 - global_basis.z * 10.0)))
 	for w in _guns:
-		_guns[w].visible = w == _weapon and (_hold.influence > 0.02 if _hold else aiming)
+		_guns[w].visible = not unarmed and w == _weapon and (_hold.influence > 0.02 if _hold else aiming)
 
 	_flash_t -= dt
 	if _flash and _flash_t <= 0.0:
@@ -304,6 +314,13 @@ func _build_car(kind: String, paint: String) -> void:
 
 
 # ------------------------------------------------------------------ effects
+func play_melee(move: String) -> void:
+	if _melee and not _in_car:
+		_melee.facing = -model.global_basis.z
+		_melee.play(move)
+		Sfx.play_at("ui_hover", global_position + Vector3.UP * 1.3, -10.0, 0.45 if move == "kick" else 0.6)
+
+
 func show_shot(from: Vector3, to: Vector3, weapon: String) -> void:
 	var wd: Dictionary = Weapons.DATA.get(weapon, Weapons.DATA.pistol)
 	Sfx.play_at("gunshot", from, float(wd.db) - 2.0, float(wd.pitch) * randf_range(0.96, 1.04))

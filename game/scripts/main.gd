@@ -106,7 +106,8 @@ func _setup_input() -> void:
 		"toggle_mouse": [KEY_ESCAPE], "time_skip": [KEY_T], "toggle_help": [KEY_H],
 		"quality": [KEY_G], "auto_res": [KEY_R], "aim": [KEY_Q], "switch_char": [KEY_TAB],
 		"radio": [KEY_N], "mute": [KEY_M],
-		"weapon_1": [KEY_1], "weapon_2": [KEY_2], "weapon_3": [KEY_3], "weapon_4": [KEY_4],
+		"weapon_1": [KEY_1], "weapon_2": [KEY_2], "weapon_3": [KEY_3], "weapon_4": [KEY_4], "weapon_5": [KEY_5],
+		"weapon_next": [KEY_C],
 	}
 	for action in keys:
 		if not InputMap.has_action(action):

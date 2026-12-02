@@ -36,6 +36,12 @@ var outfits:= [0, 0]
 var _ragdoll: PhysicalBoneSimulator3D
 var _down_t:= 0.0
 var _death_t:= 0.0
+var _melee: MeleePose
+var _melee_move:= ""
+var _melee_t:= 0.0
+var _melee_hit:= false
+var _melee_cd:= 0.0
+var _punch_side:= 0
 
 
 func knock_down(v: Vector3, seconds:= 1.6) -> void:
@@ -147,7 +153,13 @@ func set_hero(i: int) -> void:
 			g.rotation = Vector3(PI * 0.5, 0, 0)
 			g.visible = false
 			_guns[w] = g
-		pistol = _guns[weapon]
+		pistol = _guns.get(weapon, _guns["pistol"])
+		_melee = MeleePose.new()
+		_melee.name = "MeleePose"
+		skel.add_child(_melee)
+		if not _melee.setup():
+			_melee.queue_free()
+			_melee = null
 
 		_hold = GunHold.new()
 		_hold.name = "GunHold"
@@ -186,18 +198,22 @@ func _physics_process(dt: float) -> void:
 		set_hero((hero + 1) % HEROES.size())
 		Game.gameplay.message.emit("สลับเป็น " + HERO_NAMES[hero], Color("#ff9fd6"))
 
-	for i in Weapons.ORDER.size():
+	for i in Weapons.SLOTS.size():
 		if Input.is_action_just_pressed("weapon_%d" % (i + 1)):
-			select_weapon(Weapons.ORDER[i], true)
-	aiming = Input.is_action_pressed("aim") and is_on_floor()
+			select_weapon(Weapons.SLOTS[i], true)
+	if Input.is_action_just_pressed("weapon_next"):
+		cycle_weapon()
+	var unarmed:= weapon == Weapons.FISTS
+	aiming = Input.is_action_pressed("aim") and is_on_floor() and not unarmed
+	_update_melee(dt, unarmed)
 	_ready_t = READY_TIME if aiming else maxf(0.0, _ready_t - dt)
 	_update_hold(dt)
 	_flash_t -= dt
 	if _flash and _flash_t <= 0.0:
 		_flash.visible = false
 	_fire_cd -= dt
-	var wd: Dictionary = Weapons.DATA[weapon]
-	var held:= Input.is_action_pressed("fire")
+	var wd: Dictionary = Weapons.DATA.get(weapon, Weapons.DATA.pistol)
+	var held:= Input.is_action_pressed("fire") and not unarmed
 	var pulled:= held and not _fire_held
 	_fire_held = held
 	var trigger:= held if wd.auto else pulled
@@ -214,6 +230,8 @@ func _physics_process(dt: float) -> void:
 	var dir:= Vector3(input.x, 0, input.y).rotated(Vector3.UP, cam.yaw)
 	var running:= Input.is_action_pressed("sprint") and not aiming
 	var spd:= AIM_SPEED if aiming else (RUN_SPEED if running else WALK_SPEED)
+	if _melee_move != "":
+		spd *= 0.25
 	var accel:= 30.0 if is_on_floor() else 6.0
 	velocity.x = move_toward(velocity.x, dir.x * spd, accel * dt)
 	velocity.z = move_toward(velocity.z, dir.z * spd, accel * dt)
@@ -236,8 +254,8 @@ func _physics_process(dt: float) -> void:
 				_step_d = 0.0
 				Sfx.step(global_position, hsp > 4.0)
 
-	if aiming:
-		model.rotation.y = lerp_angle(model.rotation.y, cam.yaw, 14.0 * dt)
+	if aiming or _melee_move != "":
+		model.rotation.y = lerp_angle(model.rotation.y, cam.yaw, (22.0 if _melee_move != "" else 14.0) * dt)
 	elif dir.length() > 0.1:
 		model.rotation.y = lerp_angle(model.rotation.y, atan2(-dir.x, -dir.z), 12.0 * dt)
 	var hs:= Vector2(velocity.x, velocity.z).length()
@@ -298,7 +316,7 @@ func _update_hold(dt: float) -> void:
 
 	var out:= _ready_t > 0.0
 	if _hold:
-		_hold.weapon = weapon
+		_hold.weapon = weapon if Weapons.DATA.has(weapon) else "pistol"
 		_hold.influence = move_toward(_hold.influence, 1.0 if out else 0.0, dt * (9.0 if out else 4.0))
 		_hold.aim = move_toward(_hold.aim, 1.0 if aiming else 0.0, dt * 7.0)
 		_hold.kick *= exp(-14.0 * dt)
@@ -334,7 +352,21 @@ func _holster() -> void:
 		_guns[w].visible = false
 
 
+func cycle_weapon() -> void:
+	var i:= Weapons.SLOTS.find(weapon)
+	for k in range(1, Weapons.SLOTS.size() + 1):
+		var w: String = Weapons.SLOTS[(i + k) % Weapons.SLOTS.size()]
+		if w == Weapons.FISTS or w in owned:
+			select_weapon(w)
+			return
+
+
 func select_weapon(w: String, tell:= false) -> void:
+	if w == Weapons.FISTS:
+		if weapon != w:
+			_holster()
+		weapon = w
+		return
 	if not w in owned:
 		if tell:
 			Game.gameplay.message.emit("ยังไม่มี %s — ซื้อได้ที่ร้าน NEON ARMS" % Weapons.DATA[w].name, Color("#ff9fd6"))
@@ -413,3 +445,78 @@ func exit_vehicle() -> void:
 	visible = true
 	shape.disabled = false
 	cam.target = self
+
+
+# ------------------------------------------------------------------ unarmed: punch & kick
+func _update_melee(dt: float, unarmed: bool) -> void:
+	_melee_cd -= dt
+	if _melee_move != "":
+		_melee_t += dt
+		if _melee:
+			_melee.facing = -model.global_basis.z
+		var m: String = "kick" if _melee_move == "kick" else "punch"
+		var hit_at:= _melee.hit_time(_melee_move) if _melee else 0.15
+		if not _melee_hit and _melee_t >= hit_at:
+			_melee_hit = true
+			_melee_strike(m)
+		var dur:= _melee.duration(_melee_move) if _melee else 0.4
+		if _melee_t >= dur:
+			_melee_move = ""
+		return
+	if not unarmed or not is_on_floor() or _melee_cd > 0.0:
+		return
+	if Input.is_action_just_pressed("fire"):
+		_punch_side = 1 - _punch_side
+		_start_melee("punch_r" if _punch_side == 1 else "punch_l")
+	elif Input.is_action_just_pressed("aim"):
+		_start_melee("kick")
+
+
+func _start_melee(move: String) -> void:
+	_melee_move = move
+	_melee_t = 0.0
+	_melee_hit = false
+	_melee_cd = 0.05
+	model.rotation.y = lerp_angle(model.rotation.y, cam.yaw, 0.6)
+	if _melee:
+		_melee.facing = -model.global_basis.z
+		_melee.play(move)
+	Sfx.play("ui_hover", -12.0, 0.45 if move == "kick" else 0.6)
+	if Game.net:
+		Game.net.local_melee(move)
+
+
+func _melee_strike(m: String) -> void:
+	var d: Dictionary = Weapons.MELEE[m]
+	var fwd:= -model.global_basis.z
+	fwd.y = 0.0
+	fwd = fwd.normalized()
+	var center:= global_position + Vector3.UP * float(d.height) + fwd * float(d.reach)
+	var q:= PhysicsShapeQueryParameters3D.new()
+	var sph:= SphereShape3D.new()
+	sph.radius = float(d.radius)
+	q.shape = sph
+	q.transform = Transform3D(Basis(), center)
+	q.collision_mask = 4
+	q.exclude = [get_rid()]
+	var hits:= get_world_3d().direct_space_state.intersect_shape(q, 8)
+	var any:= false
+	var seen:= {}
+	for h in hits:
+		var col: Object = h.collider
+		if col == null or seen.has(col):
+			continue
+		seen[col] = true
+		if col is Npc:
+			col.knock(fwd * float(d.push) + Vector3.UP * (1.5 if m == "punch" else 3.0))
+			any = true
+		elif col is RemotePlayer and Game.net:
+			if (col as RemotePlayer).hp > 0.0:
+				Game.net.melee_hit(col, m, fwd)
+				any = true
+	if any:
+		Sfx.play_at("impact", center, -2.0, 0.7 if m == "kick" else 0.85)
+		cam.kick(0.01 if m == "punch" else 0.02)
+		for n: Npc in Game.npcs:
+			if n.global_position.distance_to(global_position) < 18.0:
+				n.panic()

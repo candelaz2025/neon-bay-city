@@ -74,8 +74,11 @@ func _on_fx(id: int, m: Dictionary) -> void:
 	var r: RemotePlayer = remotes.get(id)
 	if r == null:
 		return
-	if str(m.get("k", "")) == "shot":
-		r.show_shot(Net.a3v(m.get("f")), Net.a3v(m.get("to")), str(m.get("w", "pistol")))
+	match str(m.get("k", "")):
+		"shot":
+			r.show_shot(Net.a3v(m.get("f")), Net.a3v(m.get("to")), str(m.get("w", "pistol")))
+		"melee":
+			r.play_melee(str(m.get("m", "punch_r")))
 
 
 func _on_damaged(by: int, dmg: float, dir: Vector3, weapon: String) -> void:
@@ -86,8 +89,8 @@ func _on_damaged(by: int, dmg: float, dir: Vector3, weapon: String) -> void:
 	gp.last_attacker = by
 	gp.last_attacker_w = weapon
 	gp.last_attacker_t = 8.0
-	gp.last_hit = dir.normalized() * (9.0 if weapon == "car" else 4.0) + Vector3.UP * 2.0
-	if weapon == "car" and p.vehicle == null and gp.health - dmg > 0.0:
+	gp.last_hit = dir.normalized() * (9.0 if weapon in ["car", "kick"] else 4.0) + Vector3.UP * 2.0
+	if weapon in ["car", "kick"] and p.vehicle == null and gp.health - dmg > 0.0:
 		p.knock_down(gp.last_hit)
 	gp.damage(dmg)
 	Sfx.play("impact", -6.0, 0.8)
@@ -98,6 +101,16 @@ func hit_remote(r: RemotePlayer, dir: Vector3, in_car: bool) -> void:
 	var w: String = Game.player.weapon
 	var dmg: float = PVP_DMG.get(w, 10.0) * (0.5 if in_car else 1.0)
 	Net.send_hit(r.peer_id, dmg, dir, w)
+
+
+func local_melee(move: String) -> void:
+	if Net.online:
+		Net.send({"t": "fx", "k": "melee", "m": move})
+
+
+# Our punch/kick connected with another player (server checks distance).
+func melee_hit(r: RemotePlayer, m: String, fwd: Vector3) -> void:
+	Net.send_hit(r.peer_id, float(Weapons.MELEE[m].pvp), fwd, "fist" if m == "punch" else "kick")
 
 
 func local_shot(from: Vector3, to: Vector3, weapon: String) -> void:
