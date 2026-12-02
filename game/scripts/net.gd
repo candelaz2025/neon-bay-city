@@ -88,7 +88,8 @@ func join(player_name: String, room_code: String, hero: int, outfit: int) -> voi
 	ws = WebSocketPeer.new()
 	ws.inbound_buffer_size = 1 << 20
 	ws.outbound_buffer_size = 1 << 20
-	var url:= server_url()
+	# room code in the URL lets the Cloudflare worker route to that room's Durable Object
+	var url:= server_url() + "?room=" + room_code.uri_encode()
 	var err:= ws.connect_to_url(url)
 	if err != OK:
 		_fail("เชื่อมต่อเซิร์ฟเวอร์ไม่ได้ (%s)" % url)

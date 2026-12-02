@@ -48,7 +48,23 @@ npm start
 
 ทดสอบด้วยบอท: `npm run bot -- ws://localhost:8080/ws NEON Bot` (ตัวแปร `SHOOT=1` ให้บอทยิง, `CAR=1` ให้บอทขับรถ)
 
-## Deploy ขึ้นคลาวด์ (Render.com — มีแพ็กเกจฟรี)
+## Deploy ขึ้น Cloudflare (ใช้งานอยู่)
+
+เว็บจริง: **https://neon-bay-city.sorachetkevin.workers.dev**
+
+- โฟลเดอร์ `cloudflare/`: Worker + Durable Object ต่อห้อง (`src/worker.js`, โปรโตคอลเดียวกับ `server/server.js`)
+- Cloudflare จำกัดไฟล์ละ 25 MB → `build.mjs` บีบ gzip ไฟล์ .pck/.wasm แล้วแบ่งเป็นชิ้นละ 20 MB และฝังสคริปต์ใน index.html ให้เบราว์เซอร์ต่อ/คลายไฟล์เอง (ไม่ต้องใช้ R2)
+- deploy ใหม่หลัง export เกม:
+
+```bash
+cd NeonBayCity_Web/cloudflare && npm run deploy
+```
+
+ทดสอบในเครื่อง: `npm run dev` แล้วเปิด http://127.0.0.1:8787
+
+ข้อจำกัดแพ็กเกจฟรี: ข้อความ WebSocket นับรวมโควตา Durable Objects ต่อวัน (ประมาณห้อง 4 คนเล่นได้ ~5–7 ชม./วัน) ถ้าเพื่อนเล่นเยอะให้อัปเป็น Workers Paid ($5/เดือน)
+
+## Deploy ขึ้นคลาวด์แบบ Docker (Render.com — ทางเลือก)
 
 1. สร้าง repo บน GitHub แล้ว push โฟลเดอร์ `NeonBayCity_Web` ทั้งหมด (`.gitignore` เตรียมไว้แล้ว; ไฟล์ใหญ่สุดคือ index.pck ~44 MB ต่ำกว่าลิมิต GitHub 100 MB)
 2. เข้า https://dashboard.render.com → **New → Blueprint** → เลือก repo → Render อ่าน `render.yaml` และสร้างเว็บให้อัตโนมัติ
